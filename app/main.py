@@ -5,8 +5,13 @@ import shlex
 
 BUILTINS = ["echo", "exit", "type", "pwd", "cd", "jobs"]
 
-job_counter = 1
 jobs_list = []
+
+
+def next_job_id():
+    if not jobs_list:
+        return 1
+    return max(job["id"] for job in jobs_list) + 1
 
 
 def find_executable(cmd):
@@ -41,8 +46,6 @@ def reap_jobs():
 
 
 def main():
-    global job_counter
-
     while True:
         reap_jobs()
         sys.stdout.write("$ ")
@@ -198,14 +201,14 @@ def main():
                     )
 
                     if background:
+                        new_id = next_job_id()
                         jobs_list.append({
-                            "id": job_counter,
+                            "id": new_id,
                             "pid": process.pid,
                             "command": command,
                             "process": process
                         })
-                        print(f"[{job_counter}] {process.pid}")
-                        job_counter += 1
+                        print(f"[{new_id}] {process.pid}")
                     else:
                         process.wait()
                 finally:
