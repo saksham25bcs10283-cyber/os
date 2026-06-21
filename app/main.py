@@ -5,6 +5,8 @@ import shlex
 
 BUILTINS = ["echo", "exit", "type", "pwd", "cd", "jobs"]
 
+job_counter = 1
+
 
 def find_executable(cmd):
     for directory in os.environ.get("PATH", "").split(os.pathsep):
@@ -17,6 +19,8 @@ def find_executable(cmd):
 
 
 def main():
+    global job_counter
+
     while True:
         sys.stdout.write("$ ")
         sys.stdout.flush()
@@ -72,16 +76,21 @@ def main():
         if not parts:
             continue
 
+        background = False
+
+        if parts[-1] == "&":
+            background = True
+            parts = parts[:-1]
+
+            if not parts:
+                continue
+
         cmd = parts[0]
 
         if cmd == "exit":
             break
 
         elif cmd == "pwd":
-            if error_file:
-                mode = "a" if append_error else "w"
-                open(error_file, mode).close()
-
             output = os.getcwd()
 
             if output_file:
@@ -105,10 +114,6 @@ def main():
             pass
 
         elif cmd == "echo":
-            if error_file:
-                mode = "a" if append_error else "w"
-                open(error_file, mode).close()
-
             output = " ".join(parts[1:])
 
             if output_file:
@@ -119,10 +124,6 @@ def main():
                 print(output)
 
         elif cmd == "type":
-            if error_file:
-                mode = "a" if append_error else "w"
-                open(error_file, mode).close()
-
             if len(parts) < 2:
                 continue
 
@@ -161,7 +162,11 @@ def main():
                         stderr=stderr_target
                     )
 
-                    process.wait()
+                    if background:
+                        print(f"[{job_counter}] {process.pid}")
+                        job_counter += 1
+                    else:
+                        process.wait()
 
                 finally:
                     if stdout_target:
