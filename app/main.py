@@ -6,6 +6,7 @@ import shlex
 BUILTINS = ["echo", "exit", "type", "pwd", "cd", "jobs"]
 
 job_counter = 1
+jobs_list = []
 
 
 def find_executable(cmd):
@@ -115,7 +116,8 @@ def main():
                 print(f"cd: {directory}: No such file or directory")
 
         elif cmd == "jobs":
-            pass
+            for job in jobs_list:
+                print(f"[{job['id']}]+  {'Running':<24}{job['command']}")
 
         elif cmd == "echo":
             if error_file:
@@ -175,6 +177,12 @@ def main():
                     )
 
                     if background:
+                        jobs_list.append({
+                            "id": job_counter,
+                            "pid": process.pid,
+                            "command": command
+                        })
+
                         print(f"[{job_counter}] {process.pid}")
                         job_counter += 1
                     else:
