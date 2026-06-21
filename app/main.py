@@ -85,6 +85,56 @@ def parse_redirections(parts):
     return parts, output_file, error_file, append_output, append_error
 
 
+def execute_builtin(cmd_parts):
+    """Run a builtin's logic, writing to whatever sys.stdout/sys.stderr
+    currently point to. Meant to be called inside a forked child whose
+    fds have already been redirected for its place in the pipeline."""
+    cmd = cmd_parts[0]
+
+    if cmd == "echo":
+        print(" ".join(cmd_parts[1:]))
+
+    elif cmd == "pwd":
+        print(os.getcwd())
+
+    elif cmd == "cd":
+        directory = cmd_parts[1] if len(cmd_parts) > 1 else ""
+        if directory == "~":
+            os.chdir(os.environ["HOME"])
+        elif os.path.isdir(directory):
+            os.chdir(directory)
+        else:
+            print(f"cd: {directory}: No such file or directory", file=sys.stderr)
+
+    elif cmd == "type":
+        if len(cmd_parts) < 2:
+            return
+        target = cmd_parts[1]
+        if target in BUILTINS:
+            print(f"{target} is a shell builtin")
+        else:
+            executable = find_executable(target)
+            if executable:
+                print(f"{target} is {executable}")
+            else:
+                print(f"{target}: not found")
+
+    elif cmd == "jobs":
+        total_jobs = len(jobs_list)
+        for i, job in enumerate(jobs_list):
+            if i == total_jobs - 1:
+                marker = "+"
+            elif i == total_jobs - 2:
+                marker = "-"
+            else:
+                marker = " "
+            state = "Done" if job["process"].poll() is not None else "Running"
+            print(f"[{job['id']}]{marker}  {state:<24}{job['command']}")
+
+    elif cmd == "exit":
+        pass  # exiting a single pipeline stage shouldn't kill the whole shell
+
+
 def split_pipeline(parts):
     """Split a token list on bare '|' tokens into a list of segments."""
     segments = []
@@ -100,10 +150,13 @@ def split_pipeline(parts):
 
 
 def run_pipeline(segments):
-    """Run a pipeline of two or more external commands connected with pipes."""
+    """Run a pipeline of two or more commands connected with pipes.
+    Each segment may be an external command or a shell builtin; builtins
+    are run in a forked child so their I/O can be wired into the pipe
+    just like an external process."""
     n = len(segments)
     prev_read = None
-    processes = []
+    wait_handles = []  # list of subprocess.Popen objects or raw pids (int)
     opened_files = []
 
     for i, seg in enumerate(segments):
@@ -114,7 +167,6 @@ def run_pipeline(segments):
             continue
 
         cmd = cmd_parts[0]
-        executable = find_executable(cmd)
 
         # Set up this segment's end of the pipe (if it's not the last command).
         if i < n - 1:
@@ -142,17 +194,42 @@ def run_pipeline(segments):
         else:
             stderr_target = None
 
-        if executable:
-            p = subprocess.Popen(
-                cmd_parts,
-                executable=executable,
-                stdin=stdin_target,
-                stdout=stdout_target,
-                stderr=stderr_target,
-            )
-            processes.append(p)
+        if cmd in BUILTINS:
+            pid = os.fork()
+            if pid == 0:
+                # Child: wire up this stage's fds, run the builtin, then exit.
+                try:
+                    if stdin_target is not None:
+                        os.dup2(stdin_target, 0)
+                    if stdout_target is not None:
+                        fd = stdout_target if isinstance(stdout_target, int) else stdout_target.fileno()
+                        os.dup2(fd, 1)
+                    if stderr_target is not None:
+                        fd = stderr_target if isinstance(stderr_target, int) else stderr_target.fileno()
+                        os.dup2(fd, 2)
+
+                    execute_builtin(cmd_parts)
+                except Exception:
+                    pass
+                finally:
+                    sys.stdout.flush()
+                    sys.stderr.flush()
+                    os._exit(0)
+            else:
+                wait_handles.append(pid)
         else:
-            print(f"{cmd}: command not found", file=sys.stderr)
+            executable = find_executable(cmd)
+            if executable:
+                p = subprocess.Popen(
+                    cmd_parts,
+                    executable=executable,
+                    stdin=stdin_target,
+                    stdout=stdout_target,
+                    stderr=stderr_target,
+                )
+                wait_handles.append(p)
+            else:
+                print(f"{cmd}: command not found", file=sys.stderr)
 
         # Parent no longer needs these ends once the child has them.
         if prev_read is not None:
@@ -162,8 +239,11 @@ def run_pipeline(segments):
 
         prev_read = read_fd
 
-    for p in processes:
-        p.wait()
+    for handle in wait_handles:
+        if isinstance(handle, int):
+            os.waitpid(handle, 0)
+        else:
+            handle.wait()
 
     for f in opened_files:
         f.close()
