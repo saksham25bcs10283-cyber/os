@@ -2,7 +2,7 @@ import sys
 import os
 import subprocess
 
-BUILTINS = ["echo", "exit", "type", "pwd"]
+BUILTINS = ["echo", "exit", "type", "pwd", "cd"]
 
 
 def find_executable(cmd):
@@ -27,6 +27,14 @@ def main():
 
         elif command == "pwd":
             print(os.getcwd())
+
+        elif command.startswith("cd "):
+            directory = command[3:]
+
+            if os.path.isdir(directory):
+                os.chdir(directory)
+            else:
+                print(f"cd: {directory}: No such file or directory")
 
         elif command.startswith("echo "):
             print(command[5:])
