@@ -33,8 +33,21 @@ def main():
 
         output_file = None
         error_file = None
+        append_output = False
 
-        if ">" in parts:
+        if ">>" in parts:
+            idx = parts.index(">>")
+            output_file = parts[idx + 1]
+            append_output = True
+            parts = parts[:idx]
+
+        elif "1>>" in parts:
+            idx = parts.index("1>>")
+            output_file = parts[idx + 1]
+            append_output = True
+            parts = parts[:idx]
+
+        elif ">" in parts:
             idx = parts.index(">")
             output_file = parts[idx + 1]
             parts = parts[:idx]
@@ -64,7 +77,8 @@ def main():
             output = os.getcwd()
 
             if output_file:
-                with open(output_file, "w") as f:
+                mode = "a" if append_output else "w"
+                with open(output_file, mode) as f:
                     f.write(output + "\n")
             else:
                 print(output)
@@ -86,7 +100,8 @@ def main():
             output = " ".join(parts[1:])
 
             if output_file:
-                with open(output_file, "w") as f:
+                mode = "a" if append_output else "w"
+                with open(output_file, mode) as f:
                     f.write(output + "\n")
             else:
                 print(output)
@@ -119,7 +134,8 @@ def main():
 
                 try:
                     if output_file:
-                        stdout_target = open(output_file, "w")
+                        mode = "a" if append_output else "w"
+                        stdout_target = open(output_file, mode)
 
                     if error_file:
                         stderr_target = open(error_file, "w")
@@ -146,4 +162,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-    
