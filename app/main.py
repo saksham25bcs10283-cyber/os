@@ -52,7 +52,11 @@ def main():
             executable = find_executable(cmd)
 
             if executable:
-                subprocess.run([executable] + parts[1:])
+                process = subprocess.Popen(
+                    [cmd] + parts[1:],
+                    executable=executable
+                )
+                process.wait()
             else:
                 print(f"{command}: command not found")
 
