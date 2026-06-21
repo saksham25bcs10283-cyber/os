@@ -19,10 +19,38 @@ def find_executable(cmd):
     return None
 
 
+def reap_jobs():
+    global jobs_list
+
+    total_jobs = len(jobs_list)
+    completed_jobs = []
+
+    for i, job in enumerate(jobs_list):
+        if job["process"].poll() is not None:
+            if i == total_jobs - 1:
+                marker = "+"
+            elif i == total_jobs - 2:
+                marker = "-"
+            else:
+                marker = " "
+
+            cmd_text = job["command"]
+            if cmd_text.endswith(" &"):
+                cmd_text = cmd_text[:-2]
+
+            print(f"[{job['id']}]{marker}  {'Done':<24}{cmd_text}")
+            completed_jobs.append(job)
+
+    for job in completed_jobs:
+        jobs_list.remove(job)
+
+
 def main():
     global job_counter
 
     while True:
+        reap_jobs()
+
         sys.stdout.write("$ ")
         sys.stdout.flush()
 
@@ -116,8 +144,9 @@ def main():
                 print(f"cd: {directory}: No such file or directory")
 
         elif cmd == "jobs":
+            reap_jobs()
+
             total_jobs = len(jobs_list)
-            completed_jobs = []
 
             for i, job in enumerate(jobs_list):
                 if i == total_jobs - 1:
@@ -127,18 +156,7 @@ def main():
                 else:
                     marker = " "
 
-                if job["process"].poll() is None:
-                    print(f"[{job['id']}]{marker}  {'Running':<24}{job['command']}")
-                else:
-                    cmd_text = job["command"]
-                    if cmd_text.endswith(" &"):
-                        cmd_text = cmd_text[:-2]
-
-                    print(f"[{job['id']}]{marker}  {'Done':<24}{cmd_text}")
-                    completed_jobs.append(job)
-
-            for job in completed_jobs:
-                jobs_list.remove(job)
+                print(f"[{job['id']}]{marker}  {'Running':<24}{job['command']}")
 
         elif cmd == "echo":
             if error_file:
