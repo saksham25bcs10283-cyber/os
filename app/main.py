@@ -115,9 +115,18 @@ def main():
             else:
                 print(f"cd: {directory}: No such file or directory")
 
-        elif cmd == "jobs":
-            for job in jobs_list:
-                print(f"[{job['id']}]+  {'Running':<24}{job['command']}")
+                elif cmd == "jobs":
+            total_jobs = len(jobs_list)
+
+            for i, job in enumerate(jobs_list):
+                if i == total_jobs - 1:
+                    marker = "+"
+                elif i == total_jobs - 2:
+                    marker = "-"
+                else:
+                    marker = " "
+
+                print(f"[{job['id']}]{marker}  {'Running':<24}{job['command']}")
 
         elif cmd == "echo":
             if error_file:
