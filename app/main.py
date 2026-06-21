@@ -100,12 +100,12 @@ def main():
                 os.chdir(directory)
             else:
                 print(f"cd: {directory}: No such file or directory")
-elif cmd == "jobs":
-    if error_file:
-        mode = "a" if append_error else "w"
-        open(error_file, mode).close()
+            elif cmd == "jobs":
+             if error_file:
+                mode = "a" if append_error else "w"
+                open(error_file, mode).close()
 
-    pass
+              pass
         elif cmd == "echo":
             if error_file:
                 mode = "a" if append_error else "w"
