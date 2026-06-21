@@ -115,7 +115,7 @@ def main():
             else:
                 print(f"cd: {directory}: No such file or directory")
 
-                elif cmd == "jobs":
+        elif cmd == "jobs":
             total_jobs = len(jobs_list)
 
             for i, job in enumerate(jobs_list):
