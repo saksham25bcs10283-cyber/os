@@ -31,6 +31,18 @@ def main():
         except ValueError:
             continue
 
+        output_file = None
+
+        if ">" in parts:
+            idx = parts.index(">")
+            output_file = parts[idx + 1]
+            parts = parts[:idx]
+
+        elif "1>" in parts:
+            idx = parts.index("1>")
+            output_file = parts[idx + 1]
+            parts = parts[:idx]
+
         if not parts:
             continue
 
@@ -40,7 +52,13 @@ def main():
             break
 
         elif cmd == "pwd":
-            print(os.getcwd())
+            output = os.getcwd()
+
+            if output_file:
+                with open(output_file, "w") as f:
+                    f.write(output + "\n")
+            else:
+                print(output)
 
         elif cmd == "cd":
             directory = parts[1] if len(parts) > 1 else ""
@@ -53,7 +71,13 @@ def main():
                 print(f"cd: {directory}: No such file or directory")
 
         elif cmd == "echo":
-            print(" ".join(parts[1:]))
+            output = " ".join(parts[1:])
+
+            if output_file:
+                with open(output_file, "w") as f:
+                    f.write(output + "\n")
+            else:
+                print(output)
 
         elif cmd == "type":
             if len(parts) < 2:
@@ -75,11 +99,20 @@ def main():
             executable = find_executable(cmd)
 
             if executable:
-                process = subprocess.Popen(
-                    [cmd] + parts[1:],
-                    executable=executable
-                )
-                process.wait()
+                if output_file:
+                    with open(output_file, "w") as f:
+                        process = subprocess.Popen(
+                            [cmd] + parts[1:],
+                            executable=executable,
+                            stdout=f
+                        )
+                        process.wait()
+                else:
+                    process = subprocess.Popen(
+                        [cmd] + parts[1:],
+                        executable=executable
+                    )
+                    process.wait()
             else:
                 print(f"{cmd}: command not found")
 
