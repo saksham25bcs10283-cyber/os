@@ -58,6 +58,9 @@ def main():
             break
 
         elif cmd == "pwd":
+            if error_file:
+                open(error_file, "w").close()
+
             output = os.getcwd()
 
             if output_file:
@@ -77,6 +80,9 @@ def main():
                 print(f"cd: {directory}: No such file or directory")
 
         elif cmd == "echo":
+            if error_file:
+                open(error_file, "w").close()
+
             output = " ".join(parts[1:])
 
             if output_file:
@@ -86,6 +92,9 @@ def main():
                 print(output)
 
         elif cmd == "type":
+            if error_file:
+                open(error_file, "w").close()
+
             if len(parts) < 2:
                 continue
 
@@ -137,3 +146,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    
