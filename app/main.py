@@ -34,8 +34,15 @@ def main():
         output_file = None
         error_file = None
         append_output = False
+        append_error = False
 
-        if ">>" in parts:
+        if "2>>" in parts:
+            idx = parts.index("2>>")
+            error_file = parts[idx + 1]
+            append_error = True
+            parts = parts[:idx]
+
+        elif ">>" in parts:
             idx = parts.index(">>")
             output_file = parts[idx + 1]
             append_output = True
@@ -72,7 +79,8 @@ def main():
 
         elif cmd == "pwd":
             if error_file:
-                open(error_file, "w").close()
+                mode = "a" if append_error else "w"
+                open(error_file, mode).close()
 
             output = os.getcwd()
 
@@ -95,7 +103,8 @@ def main():
 
         elif cmd == "echo":
             if error_file:
-                open(error_file, "w").close()
+                mode = "a" if append_error else "w"
+                open(error_file, mode).close()
 
             output = " ".join(parts[1:])
 
@@ -108,7 +117,8 @@ def main():
 
         elif cmd == "type":
             if error_file:
-                open(error_file, "w").close()
+                mode = "a" if append_error else "w"
+                open(error_file, mode).close()
 
             if len(parts) < 2:
                 continue
@@ -138,7 +148,8 @@ def main():
                         stdout_target = open(output_file, mode)
 
                     if error_file:
-                        stderr_target = open(error_file, "w")
+                        mode = "a" if append_error else "w"
+                        stderr_target = open(error_file, mode)
 
                     process = subprocess.Popen(
                         [cmd] + parts[1:],
