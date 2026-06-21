@@ -91,6 +91,10 @@ def main():
             break
 
         elif cmd == "pwd":
+            if error_file:
+                mode = "a" if append_error else "w"
+                open(error_file, mode).close()
+
             output = os.getcwd()
 
             if output_file:
@@ -114,6 +118,10 @@ def main():
             pass
 
         elif cmd == "echo":
+            if error_file:
+                mode = "a" if append_error else "w"
+                open(error_file, mode).close()
+
             output = " ".join(parts[1:])
 
             if output_file:
@@ -124,6 +132,10 @@ def main():
                 print(output)
 
         elif cmd == "type":
+            if error_file:
+                mode = "a" if append_error else "w"
+                open(error_file, mode).close()
+
             if len(parts) < 2:
                 continue
 
