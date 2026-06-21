@@ -32,6 +32,7 @@ def main():
             continue
 
         output_file = None
+        error_file = None
 
         if ">" in parts:
             idx = parts.index(">")
@@ -41,6 +42,11 @@ def main():
         elif "1>" in parts:
             idx = parts.index("1>")
             output_file = parts[idx + 1]
+            parts = parts[:idx]
+
+        elif "2>" in parts:
+            idx = parts.index("2>")
+            error_file = parts[idx + 1]
             parts = parts[:idx]
 
         if not parts:
@@ -99,20 +105,32 @@ def main():
             executable = find_executable(cmd)
 
             if executable:
-                if output_file:
-                    with open(output_file, "w") as f:
-                        process = subprocess.Popen(
-                            [cmd] + parts[1:],
-                            executable=executable,
-                            stdout=f
-                        )
-                        process.wait()
-                else:
+                stdout_target = None
+                stderr_target = None
+
+                try:
+                    if output_file:
+                        stdout_target = open(output_file, "w")
+
+                    if error_file:
+                        stderr_target = open(error_file, "w")
+
                     process = subprocess.Popen(
                         [cmd] + parts[1:],
-                        executable=executable
+                        executable=executable,
+                        stdout=stdout_target,
+                        stderr=stderr_target
                     )
+
                     process.wait()
+
+                finally:
+                    if stdout_target:
+                        stdout_target.close()
+
+                    if stderr_target:
+                        stderr_target.close()
+
             else:
                 print(f"{cmd}: command not found")
 
