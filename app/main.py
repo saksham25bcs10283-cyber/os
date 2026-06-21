@@ -12,10 +12,8 @@ jobs_list = []
 def find_executable(cmd):
     for directory in os.environ.get("PATH", "").split(os.pathsep):
         full_path = os.path.join(directory, cmd)
-
         if os.path.isfile(full_path) and os.access(full_path, os.X_OK):
             return full_path
-
     return None
 
 
@@ -34,10 +32,7 @@ def reap_jobs():
             else:
                 marker = " "
 
-            cmd_text = job["command"]
-            if cmd_text.endswith(" &"):
-                cmd_text = cmd_text[:-2]
-
+            cmd_text = job["command"].rstrip().removesuffix("&").rstrip()
             print(f"[{job['id']}]{marker}  {'Done':<24}{cmd_text}")
             completed_jobs.append(job)
 
@@ -50,7 +45,6 @@ def main():
 
     while True:
         reap_jobs()
-
         sys.stdout.write("$ ")
         sys.stdout.flush()
 
@@ -74,29 +68,24 @@ def main():
             error_file = parts[idx + 1]
             append_error = True
             parts = parts[:idx]
-
         elif ">>" in parts:
             idx = parts.index(">>")
             output_file = parts[idx + 1]
             append_output = True
             parts = parts[:idx]
-
         elif "1>>" in parts:
             idx = parts.index("1>>")
             output_file = parts[idx + 1]
             append_output = True
             parts = parts[:idx]
-
         elif ">" in parts:
             idx = parts.index(">")
             output_file = parts[idx + 1]
             parts = parts[:idx]
-
         elif "1>" in parts:
             idx = parts.index("1>")
             output_file = parts[idx + 1]
             parts = parts[:idx]
-
         elif "2>" in parts:
             idx = parts.index("2>")
             error_file = parts[idx + 1]
@@ -106,11 +95,9 @@ def main():
             continue
 
         background = False
-
         if parts[-1] == "&":
             background = True
             parts = parts[:-1]
-
             if not parts:
                 continue
 
@@ -123,9 +110,7 @@ def main():
             if error_file:
                 mode = "a" if append_error else "w"
                 open(error_file, mode).close()
-
             output = os.getcwd()
-
             if output_file:
                 mode = "a" if append_output else "w"
                 with open(output_file, mode) as f:
@@ -135,7 +120,6 @@ def main():
 
         elif cmd == "cd":
             directory = parts[1] if len(parts) > 1 else ""
-
             if directory == "~":
                 os.chdir(os.environ["HOME"])
             elif os.path.isdir(directory):
@@ -144,9 +128,8 @@ def main():
                 print(f"cd: {directory}: No such file or directory")
 
         elif cmd == "jobs":
-            reap_jobs()
-
             total_jobs = len(jobs_list)
+            completed_jobs = []
 
             for i, job in enumerate(jobs_list):
                 if i == total_jobs - 1:
@@ -156,15 +139,21 @@ def main():
                 else:
                     marker = " "
 
-                print(f"[{job['id']}]{marker}  {'Running':<24}{job['command']}")
+                if job["process"].poll() is not None:
+                    cmd_text = job["command"].rstrip().removesuffix("&").rstrip()
+                    print(f"[{job['id']}]{marker}  {'Done':<24}{cmd_text}")
+                    completed_jobs.append(job)
+                else:
+                    print(f"[{job['id']}]{marker}  {'Running':<24}{job['command']}")
+
+            for job in completed_jobs:
+                jobs_list.remove(job)
 
         elif cmd == "echo":
             if error_file:
                 mode = "a" if append_error else "w"
                 open(error_file, mode).close()
-
             output = " ".join(parts[1:])
-
             if output_file:
                 mode = "a" if append_output else "w"
                 with open(output_file, mode) as f:
@@ -176,17 +165,13 @@ def main():
             if error_file:
                 mode = "a" if append_error else "w"
                 open(error_file, mode).close()
-
             if len(parts) < 2:
                 continue
-
             target = parts[1]
-
             if target in BUILTINS:
                 print(f"{target} is a shell builtin")
             else:
                 executable = find_executable(target)
-
                 if executable:
                     print(f"{target} is {executable}")
                 else:
@@ -194,16 +179,13 @@ def main():
 
         else:
             executable = find_executable(cmd)
-
             if executable:
                 stdout_target = None
                 stderr_target = None
-
                 try:
                     if output_file:
                         mode = "a" if append_output else "w"
                         stdout_target = open(output_file, mode)
-
                     if error_file:
                         mode = "a" if append_error else "w"
                         stderr_target = open(error_file, mode)
@@ -222,19 +204,15 @@ def main():
                             "command": command,
                             "process": process
                         })
-
                         print(f"[{job_counter}] {process.pid}")
                         job_counter += 1
                     else:
                         process.wait()
-
                 finally:
                     if stdout_target:
                         stdout_target.close()
-
                     if stderr_target:
                         stderr_target.close()
-
             else:
                 print(f"{cmd}: command not found")
 
