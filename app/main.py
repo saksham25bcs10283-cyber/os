@@ -1,6 +1,7 @@
 import sys
 import os
 import subprocess
+import shlex
 
 BUILTINS = ["echo", "exit", "type", "pwd", "cd"]
 
@@ -20,50 +21,57 @@ def main():
         sys.stdout.write("$ ")
         sys.stdout.flush()
 
-        command = input()
-
-        if command == "exit":
+        try:
+            command = input()
+        except EOFError:
             break
 
-        elif command == "pwd":
+        try:
+            parts = shlex.split(command)
+        except ValueError:
+            continue
+
+        if not parts:
+            continue
+
+        cmd = parts[0]
+
+        if cmd == "exit":
+            break
+
+        elif cmd == "pwd":
             print(os.getcwd())
 
-        elif command.startswith("cd "):
-            directory = command[3:]
+        elif cmd == "cd":
+            directory = parts[1] if len(parts) > 1 else ""
 
             if directory == "~":
                 os.chdir(os.environ["HOME"])
-
             elif os.path.isdir(directory):
                 os.chdir(directory)
-
             else:
                 print(f"cd: {directory}: No such file or directory")
 
-        elif command.startswith("echo "):
-            print(command[5:])
+        elif cmd == "echo":
+            print(" ".join(parts[1:]))
 
-        elif command.startswith("type "):
-            cmd = command[5:]
-
-            if cmd in BUILTINS:
-                print(f"{cmd} is a shell builtin")
-            else:
-                executable = find_executable(cmd)
-
-                if executable:
-                    print(f"{cmd} is {executable}")
-                else:
-                    print(f"{cmd}: not found")
-
-        else:
-            parts = command.split()
-
-            if not parts:
+        elif cmd == "type":
+            if len(parts) < 2:
                 continue
 
-            cmd = parts[0]
+            target = parts[1]
 
+            if target in BUILTINS:
+                print(f"{target} is a shell builtin")
+            else:
+                executable = find_executable(target)
+
+                if executable:
+                    print(f"{target} is {executable}")
+                else:
+                    print(f"{target}: not found")
+
+        else:
             executable = find_executable(cmd)
 
             if executable:
@@ -73,7 +81,7 @@ def main():
                 )
                 process.wait()
             else:
-                print(f"{command}: command not found")
+                print(f"{cmd}: command not found")
 
 
 if __name__ == "__main__":
