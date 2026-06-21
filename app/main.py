@@ -117,6 +117,7 @@ def main():
 
         elif cmd == "jobs":
             total_jobs = len(jobs_list)
+            completed_jobs = []
 
             for i, job in enumerate(jobs_list):
                 if i == total_jobs - 1:
@@ -126,7 +127,18 @@ def main():
                 else:
                     marker = " "
 
-                print(f"[{job['id']}]{marker}  {'Running':<24}{job['command']}")
+                if job["process"].poll() is None:
+                    print(f"[{job['id']}]{marker}  {'Running':<24}{job['command']}")
+                else:
+                    cmd_text = job["command"]
+                    if cmd_text.endswith(" &"):
+                        cmd_text = cmd_text[:-2]
+
+                    print(f"[{job['id']}]{marker}  {'Done':<24}{cmd_text}")
+                    completed_jobs.append(job)
+
+            for job in completed_jobs:
+                jobs_list.remove(job)
 
         elif cmd == "echo":
             if error_file:
@@ -189,7 +201,8 @@ def main():
                         jobs_list.append({
                             "id": job_counter,
                             "pid": process.pid,
-                            "command": command
+                            "command": command,
+                            "process": process
                         })
 
                         print(f"[{job_counter}] {process.pid}")
