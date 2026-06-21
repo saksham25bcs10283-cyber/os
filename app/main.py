@@ -45,6 +45,130 @@ def reap_jobs():
         jobs_list.remove(job)
 
 
+def parse_redirections(parts):
+    """Strip redirection tokens out of a token list and return
+    (remaining_parts, output_file, error_file, append_output, append_error)."""
+    output_file = None
+    error_file = None
+    append_output = False
+    append_error = False
+    parts = list(parts)
+
+    if "2>>" in parts:
+        idx = parts.index("2>>")
+        error_file = parts[idx + 1]
+        append_error = True
+        parts = parts[:idx]
+    elif ">>" in parts:
+        idx = parts.index(">>")
+        output_file = parts[idx + 1]
+        append_output = True
+        parts = parts[:idx]
+    elif "1>>" in parts:
+        idx = parts.index("1>>")
+        output_file = parts[idx + 1]
+        append_output = True
+        parts = parts[:idx]
+    elif ">" in parts:
+        idx = parts.index(">")
+        output_file = parts[idx + 1]
+        parts = parts[:idx]
+    elif "1>" in parts:
+        idx = parts.index("1>")
+        output_file = parts[idx + 1]
+        parts = parts[:idx]
+    elif "2>" in parts:
+        idx = parts.index("2>")
+        error_file = parts[idx + 1]
+        parts = parts[:idx]
+
+    return parts, output_file, error_file, append_output, append_error
+
+
+def split_pipeline(parts):
+    """Split a token list on bare '|' tokens into a list of segments."""
+    segments = []
+    current = []
+    for token in parts:
+        if token == "|":
+            segments.append(current)
+            current = []
+        else:
+            current.append(token)
+    segments.append(current)
+    return segments
+
+
+def run_pipeline(segments):
+    """Run a pipeline of two or more external commands connected with pipes."""
+    n = len(segments)
+    prev_read = None
+    processes = []
+    opened_files = []
+
+    for i, seg in enumerate(segments):
+        cmd_parts, output_file, error_file, append_output, append_error = parse_redirections(seg)
+
+        if not cmd_parts:
+            # Empty segment (e.g. stray "|"); nothing to run here.
+            continue
+
+        cmd = cmd_parts[0]
+        executable = find_executable(cmd)
+
+        # Set up this segment's end of the pipe (if it's not the last command).
+        if i < n - 1:
+            read_fd, write_fd = os.pipe()
+        else:
+            read_fd, write_fd = None, None
+
+        stdin_target = prev_read if prev_read is not None else None
+
+        if write_fd is not None:
+            stdout_target = write_fd
+        elif output_file is not None:
+            mode = "a" if append_output else "w"
+            f = open(output_file, mode)
+            opened_files.append(f)
+            stdout_target = f
+        else:
+            stdout_target = None
+
+        if error_file is not None:
+            mode = "a" if append_error else "w"
+            ef = open(error_file, mode)
+            opened_files.append(ef)
+            stderr_target = ef
+        else:
+            stderr_target = None
+
+        if executable:
+            p = subprocess.Popen(
+                cmd_parts,
+                executable=executable,
+                stdin=stdin_target,
+                stdout=stdout_target,
+                stderr=stderr_target,
+            )
+            processes.append(p)
+        else:
+            print(f"{cmd}: command not found", file=sys.stderr)
+
+        # Parent no longer needs these ends once the child has them.
+        if prev_read is not None:
+            os.close(prev_read)
+        if write_fd is not None:
+            os.close(write_fd)
+
+        prev_read = read_fd
+
+    for p in processes:
+        p.wait()
+
+    for f in opened_files:
+        f.close()
+
+
 def main():
     while True:
         reap_jobs()
@@ -61,39 +185,6 @@ def main():
         except ValueError:
             continue
 
-        output_file = None
-        error_file = None
-        append_output = False
-        append_error = False
-
-        if "2>>" in parts:
-            idx = parts.index("2>>")
-            error_file = parts[idx + 1]
-            append_error = True
-            parts = parts[:idx]
-        elif ">>" in parts:
-            idx = parts.index(">>")
-            output_file = parts[idx + 1]
-            append_output = True
-            parts = parts[:idx]
-        elif "1>>" in parts:
-            idx = parts.index("1>>")
-            output_file = parts[idx + 1]
-            append_output = True
-            parts = parts[:idx]
-        elif ">" in parts:
-            idx = parts.index(">")
-            output_file = parts[idx + 1]
-            parts = parts[:idx]
-        elif "1>" in parts:
-            idx = parts.index("1>")
-            output_file = parts[idx + 1]
-            parts = parts[:idx]
-        elif "2>" in parts:
-            idx = parts.index("2>")
-            error_file = parts[idx + 1]
-            parts = parts[:idx]
-
         if not parts:
             continue
 
@@ -103,6 +194,18 @@ def main():
             parts = parts[:-1]
             if not parts:
                 continue
+
+        # --- Pipeline path: two or more commands joined with "|" ---
+        if "|" in parts:
+            segments = split_pipeline(parts)
+            run_pipeline(segments)
+            continue
+
+        # --- Single command path (builtins / redirections / background) ---
+        parts, output_file, error_file, append_output, append_error = parse_redirections(parts)
+
+        if not parts:
+            continue
 
         cmd = parts[0]
 
