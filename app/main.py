@@ -3,7 +3,7 @@ import os
 import subprocess
 import shlex
 
-BUILTINS = ["echo", "exit", "type", "pwd", "cd"]
+BUILTINS = ["echo", "exit", "type", "pwd", "cd", "jobs"]
 
 
 def find_executable(cmd):
@@ -100,7 +100,12 @@ def main():
                 os.chdir(directory)
             else:
                 print(f"cd: {directory}: No such file or directory")
+elif cmd == "jobs":
+    if error_file:
+        mode = "a" if append_error else "w"
+        open(error_file, mode).close()
 
+    pass
         elif cmd == "echo":
             if error_file:
                 mode = "a" if append_error else "w"
