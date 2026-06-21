@@ -91,19 +91,19 @@ def main():
             else:
                 print(output)
 
-       elif cmd == "cd":
-    directory = parts[1] if len(parts) > 1 else ""
+        elif cmd == "cd":
+            directory = parts[1] if len(parts) > 1 else ""
 
-    if directory == "~":
-        os.chdir(os.environ["HOME"])
-    elif os.path.isdir(directory):
-        os.chdir(directory)
-    else:
-        print(f"cd: {directory}: No such file or directory")
+            if directory == "~":
+                os.chdir(os.environ["HOME"])
+            elif os.path.isdir(directory):
+                os.chdir(directory)
+            else:
+                print(f"cd: {directory}: No such file or directory")
 
-elif cmd == "jobs":
-    pass
-              
+        elif cmd == "jobs":
+            pass
+
         elif cmd == "echo":
             if error_file:
                 mode = "a" if append_error else "w"
