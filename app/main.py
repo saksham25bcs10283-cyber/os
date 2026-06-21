@@ -1,11 +1,12 @@
 import sys
 
 def main():
-    sys.stdout.write("$ ")
-    sys.stdout.flush()
+    while True:
+        sys.stdout.write("$ ")
+        sys.stdout.flush()
 
-    command = input()
-    print(f"{command}: command not found")
+        command = input()
+        print(f"{command}: command not found")
 
 if __name__ == "__main__":
     main()
